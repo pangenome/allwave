@@ -27,7 +27,7 @@ noodles = { version = "0.94", features = ["fasta", "bgzf"] }
 lib_wfa2 = { git = "https://github.com/AndreaGuarracino/lib_wfa2", rev = "409aa9cc980cfb03d58b5d6042f393d8d87f22cc" }
 rand = "0.8"
 rayon = "1.8"
-tempfile = "3.0"
+tempfile = "3.24"
 atty = "0.2"
 
 # Debug binaries - not built by default
