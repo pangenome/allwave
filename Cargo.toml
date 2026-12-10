@@ -24,7 +24,7 @@ clap = { version = "4.4", features = ["derive"] }
 indicatif = { version = "0.17", features = ["rayon"] }
 # faigz-rs = { git = "https://github.com/waveygang/faigz-rs.git", rev = "06799b07bfca219f4eef844b43f7d8c3ef5f3d6f" }
 noodles = { version = "0.94", features = ["fasta", "bgzf"] }
-lib_wfa2 = { git = "https://github.com/AndreaGuarracino/lib_wfa2", rev = "409aa9cc980cfb03d58b5d6042f393d8d87f22cc" }
+lib_wfa2 = { git = "https://github.com/AndreaGuarracino/lib_wfa2", rev = "05aff6313dac58c5fe556591f4a1b1338670121d" }
 rand = "0.8"
 rayon = "1.8"
 tempfile = "3.0"
