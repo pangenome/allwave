@@ -598,7 +598,7 @@ checksum = "bbd2bcb4c963f2ddae06a2efc7e9f3591312473c50c6685e1f298068316e66fe"
 [[package]]
 name = "lib_wfa2"
 version = "0.1.0"
-source = "git+https://github.com/AndreaGuarracino/lib_wfa2?rev=409aa9cc980cfb03d58b5d6042f393d8d87f22cc#409aa9cc980cfb03d58b5d6042f393d8d87f22cc"
+source = "git+https://github.com/AndreaGuarracino/lib_wfa2?rev=05aff6313dac58c5fe556591f4a1b1338670121d#05aff6313dac58c5fe556591f4a1b1338670121d"
 
 [[package]]
 name = "libc"
