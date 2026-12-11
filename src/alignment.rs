@@ -265,7 +265,10 @@ fn with_cached_aligner<R>(
             None => {
                 aligners.push(CachedAligner {
                     params: params.clone(),
-                    wf: ManuallyDrop::new(create_wfa_aligner(params, AlignmentMode::from_params(params))),
+                    wf: ManuallyDrop::new(create_wfa_aligner(
+                        params,
+                        AlignmentMode::from_params(params),
+                    )),
                 });
                 aligners.len() - 1
             }
