@@ -153,19 +153,15 @@ fn is_dna_base(b: u8) -> bool {
     matches!(b.to_ascii_uppercase(), b'A' | b'C' | b'G' | b'T')
 }
 
-/// Determine best orientation by running global WFA in both orientations.
+/// Determine best orientation by running global score-only WFA in both orientations.
 fn determine_orientation_wfa(
     query: &[u8],
     target: &[u8],
     params: &AlignmentParams,
 ) -> (Vec<u8>, bool) {
     let rev_seq = reverse_complement(query);
-    let fwd_distance = perform_wfa_alignment_with_cache(query, target, params, &WFA_ORIENTATION)
-        .map(|result| edit_distance_from_cigar(&result.cigar_bytes))
-        .unwrap_or(usize::MAX);
-    let rev_distance = perform_wfa_alignment_with_cache(&rev_seq, target, params, &WFA_ORIENTATION)
-        .map(|result| edit_distance_from_cigar(&result.cigar_bytes))
-        .unwrap_or(usize::MAX);
+    let fwd_distance = wfa_distance(query, target, params);
+    let rev_distance = wfa_distance(&rev_seq, target, params);
 
     if fwd_distance <= rev_distance {
         (query.to_vec(), false)
@@ -204,24 +200,7 @@ fn perform_wfa_alignment_with_cache(
     params: &AlignmentParams,
     cache: &'static LocalKey<RefCell<Vec<CachedAligner>>>,
 ) -> Result<AlignmentResult, AlignmentError> {
-    let mode = AlignmentMode::from_params(params);
-
-    // Create or reuse WFA2 aligner
-    cache.with(|aligner_cell| {
-        let mut aligners = aligner_cell.borrow_mut();
-        let pos = match aligners.iter().position(|cached| cached.params == *params) {
-            Some(pos) => pos,
-            None => {
-                aligners.push(CachedAligner {
-                    params: params.clone(),
-                    wf: ManuallyDrop::new(create_wfa_aligner(params, mode)),
-                });
-                aligners.len() - 1
-            }
-        };
-
-        let wf = &mut aligners[pos].wf;
-
+    with_cached_aligner(params, cache, |wf| {
         // Configure aligner
         wf.set_alignment_scope(AlignmentScope::Alignment);
         wf.set_alignment_span(AlignmentSpan::End2End);
@@ -257,6 +236,44 @@ fn perform_wfa_alignment_with_cache(
                 message: format!("Alignment failed with status: {status:?}"),
             }),
         }
+    })
+}
+
+/// Global WFA penalty (score-only, no CIGAR) with the cached orientation aligner; usize::MAX if WFA fails.
+fn wfa_distance(query: &[u8], target: &[u8], params: &AlignmentParams) -> usize {
+    with_cached_aligner(params, &WFA_ORIENTATION, |wf| {
+        wf.set_alignment_scope(AlignmentScope::ComputeScore);
+        wf.set_alignment_span(AlignmentSpan::End2End);
+        wf.set_heuristic(Some(&HeuristicStrategy::None));
+        match wf.align(query, target) {
+            AlignmentStatus::Completed => wf.score().unsigned_abs() as usize,
+            _ => usize::MAX,
+        }
+    })
+}
+
+/// Run `f` with this thread's cached aligner for `params`, creating it on first use.
+fn with_cached_aligner<R>(
+    params: &AlignmentParams,
+    cache: &'static LocalKey<RefCell<Vec<CachedAligner>>>,
+    f: impl FnOnce(&mut AffineWavefronts) -> R,
+) -> R {
+    cache.with(|aligner_cell| {
+        let mut aligners = aligner_cell.borrow_mut();
+        let pos = match aligners.iter().position(|cached| cached.params == *params) {
+            Some(pos) => pos,
+            None => {
+                aligners.push(CachedAligner {
+                    params: params.clone(),
+                    wf: ManuallyDrop::new(create_wfa_aligner(
+                        params,
+                        AlignmentMode::from_params(params),
+                    )),
+                });
+                aligners.len() - 1
+            }
+        };
+        f(&mut aligners[pos].wf)
     })
 }
 
@@ -307,13 +324,6 @@ fn count_cigar_operations(cigar_bytes: &[u8]) -> (usize, usize) {
     }
 
     (matches, alignment_length)
-}
-
-fn edit_distance_from_cigar(cigar_bytes: &[u8]) -> usize {
-    cigar_bytes
-        .iter()
-        .filter(|&&op| matches!(op, b'X' | b'I' | b'D'))
-        .count()
 }
 
 /// Parse CIGAR to get alignment lengths
